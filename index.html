@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>Calmness, Productivity & Resilience</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.39.0/build/stlite.css"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.39.0/build/stlite.js"></script>
+    <script>
+      stlite.mount({
+        requirements: ["Pillow", "pandas", "openpyxl"],
+        entrypoint: "translate.py",
+        files: {
+          "translate.py": {
+            url: "./translate.py",
+          },
+          // Assets used in your code
+          "calmness.jpg": { url: "./calmness.jpg" },
+          "productivity.jpg": { url: "./productivity.jpg" },
+          "resilience.jpg": { url: "./resilience.jpg" },
+          "managing_stress.mp4": { url: "./managing_stress.mp4" },
+          "managing_problem.mp4": { url: "./managing_problem.mp4" },
+          "get_going_keep_doing.mp4": { url: "./get_going_keep_doing.mp4" },
+          "strengthening_social_network.mp4": { url: "./strengthening_social_network.mp4" },
+          "staying_calm_and_looking_forward.mp4": { url: "./staying_calm_and_looking_forward.mp4" },
+          "nature.mp3": { url: "./nature.mp3" }
+        },
+      }, document.getElementById("root"));
+    </script>
+  </body>
+</html>

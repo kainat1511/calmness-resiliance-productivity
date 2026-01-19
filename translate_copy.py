@@ -333,11 +333,22 @@ st.markdown("<div class='title'>🌸 Calmness, Productivity & Resilience 🌈</d
 st.markdown("<div class='subtitle'>Breathe deeply. Work mindfully. Rise stronger every day.</div>", unsafe_allow_html=True)
 st.markdown("""
 <div style='max-width:900px;margin:auto;padding:14px;border-radius:12px;background:linear-gradient(90deg,#ffffffaa,#f7f9fb);box-shadow:0 8px 20px rgba(0,0,0,0.06);'>
-<h3 style='margin:0;color:#333;font-weight:700;text-align:center;'>Welcome — a short practical toolkit to reduce workplace stress and build resilience</h3>
-<p style='margin:8px 0 0 0;color:#444;text-align:center;'>Explore interactive workshops, short breathing exercises, and practical problem-solving tools. Start with the Dashboard or jump to E-Learning to begin your journey.</p>
-<div style='text-align:center;margin-top:12px;'><a href='#' style='display:inline-block;padding:8px 16px;border-radius:10px;background:linear-gradient(90deg,#ff6b6b,#6b8cff);color:white;text-decoration:none;font-weight:700;'>Get Started</a></div>
+<h3 style='margin:0;color:#333;font-weight:700;text-align:center;'>خوش آمدید — کام کی جگہ کے دباؤ کو کم کرنے کے لئے ایک عملی ٹول کٹ</h3>
+<p style='margin:8px 0 0 0;color:#444;text-align:center;'>تجاویزی ورکشاپس، مختصر سانس کی مشقیں، اور مسئلہ حل کرنے کے عملی اوزار تلاش کریں۔ ڈیش بورڈ سے شروع کریں یا ای-لرننگ پر جائیں۔</p>
 </div>
 """, unsafe_allow_html=True)
+
+# Functional Get Started button (Urdu)
+col_left, col_right = st.columns([3,1])
+with col_left:
+    st.write("")
+with col_right:
+    if st.button("شروع کریں", key="get_started_btn"):
+        st.session_state.show_login = True
+        try:
+            st.experimental_rerun()
+        except Exception:
+            pass
 
 # Controls for background animation (cover page controls)
 col_a, col_b = st.columns([3,1])
@@ -576,7 +587,7 @@ if st.session_state.logged_in:
                 "Learn how to identify stress triggers, understand their impact on your body and emotions, "
                 "and apply relaxation and breathing techniques to restore calmness."
             ),
-            "file": "managing_stress.mp4",
+            "file": "step1.mp4",
             "exercise_id": 1
         },
         {
@@ -585,7 +596,7 @@ if st.session_state.logged_in:
                 "Discover step-by-step strategies for approaching everyday challenges calmly and logically. "
                 "Transform problems into manageable goals using practical coping methods."
             ),
-            "file": "managing_problem.mp4",
+            "file": "step2.mp4",
             "exercise_id": 2
         },
         {
@@ -594,7 +605,7 @@ if st.session_state.logged_in:
                 "Stay motivated and consistent. Learn how to overcome procrastination, set realistic goals, "
                 "and maintain momentum even when you feel low on energy."
             ),
-            "file": "get_going_keep_doing.mp4",
+            "file": "step3.mp4",
             "exercise_id": 3
         },
         {
@@ -603,7 +614,7 @@ if st.session_state.logged_in:
                 "Understand how meaningful social connections improve resilience. "
                 "Explore techniques to build trust, empathy, and a strong support system."
             ),
-            "file": "strengthening_social_network.mp4",
+            "file": "step4.mp4",
             "exercise_id": 4
         },
         {
@@ -612,7 +623,7 @@ if st.session_state.logged_in:
                 "Conclude your journey with mindfulness and hope. "
                 "Practice gratitude, visualization, and future-focused thinking to sustain inner peace."
             ),
-            "file": "staying_calm_and_looking_forward.mp4",
+            "file": "step5.mp4",
             "exercise_id": 5
         }
     ]
@@ -701,7 +712,7 @@ if st.session_state.logged_in:
                 "Learn how to identify stress triggers, understand their impact on your body and emotions, "
                 "and apply relaxation and breathing techniques to restore calmness."
             ),
-            "file": "managing_stress.mp4",
+            "file": "step1.mp4",
             "exercise_id": 1
         },
         {
@@ -826,9 +837,67 @@ if st.session_state.logged_in:
 
             col1, col2, col3 = st.columns([2, 3, 1])
 
-            # ------------------ LEFT: Exercise Form (one form per workshop) ------------------
+            # Initialize a per-workshop open/closed flag in session state
+            open_key = f"open_ex_{idx}"
+            if open_key not in st.session_state:
+                st.session_state[open_key] = False
+
+            # ------------------ RIGHT: practice button + progress ------------------
+            # We'll render a "Practice Exercise" button in the right column which
+            # toggles the visibility of the exercise form. This keeps the main
+            # page compact until the user chooses to open the exercise.
+            with col3:
+                # Progress / mark complete UI (kept as before)
+                st.subheader("📊 Progress")
+                if not st.session_state.completed[idx]:
+                    if st.button(f"Mark '{w['title']}' as Completed", key=f"mark_complete_{idx}"):
+                        mark_completed_for_index(idx)
+                        st.success(f"{w['title']} marked as completed!")
+                else:
+                    st.success("Completed ✅")
+
+                # overall progress metric
+                completed_count = sum(st.session_state.completed)
+                total = len(workshops)
+                progress_pct = int((completed_count / total) * 100) if total else 0
+                st.metric(label="Overall Progress", value=f"{progress_pct}%")
+
+                # (Practice button moved to the left column per user request)
+                pass
+
+            # ------------------ LEFT: Practice button / info ------------------
             with col1:
-                # Use a unique form key per workshop
+                if not st.session_state[open_key]:
+                    if st.button("Practice Exercise", key=f"open_btn_{idx}"):
+                        st.session_state[open_key] = True
+                    else:
+                        st.markdown("""<div style='padding:6px'>Click <b>Practice Exercise</b> to open the full exercise form below the workshop.</div>""", unsafe_allow_html=True)
+                else:
+                    if st.button("Close Exercise", key=f"close_btn_{idx}"):
+                        st.session_state[open_key] = False
+                    else:
+                        st.markdown("""<div style='padding:6px'>The exercise form is open below. Use <b>Close Exercise</b> to hide it.</div>""", unsafe_allow_html=True)
+
+            # ------------------ CENTER: video and breathing ------------------
+            with col2:
+                st.subheader("🎥 Workshop Video")
+                try:
+                    st.video(w["file"])
+                except Exception:
+                    st.info(f"(Video file '{w['file']}' not found — add it in the app folder.)")
+
+                # Manual Breathing Exercise button (unique key)
+                if st.button("🌬️ Manual Breathing Exercise", key=f"breath_btn_{idx}"):
+                    # run a short guided breathing sequence (blocking; short)
+                    guided_breathing(idx, rounds=3, inhale=4, hold=4, exhale=4)
+
+            # (Right column UI handled earlier to avoid duplicate widget keys)
+            st.markdown("---")
+
+        # Render full-width exercise form below this workshop when opened
+        if st.session_state.get(open_key):
+            st.markdown("<hr>", unsafe_allow_html=True)
+            with st.container():
                 with st.form(key=f"exercise_form_{idx}"):
                     answers = {}
 
@@ -1155,38 +1224,7 @@ if st.session_state.logged_in:
                             st.session_state.submitted_ex[ex_id] += 1
                             mark_completed_for_index(idx)
 
-            # ------------------ CENTER: video and breathing ------------------
-            with col2:
-                st.subheader("🎥 Workshop Video")
-                try:
-                    st.video(w["file"])
-                except Exception:
-                    st.info(f"(Video file '{w['file']}' not found — add it in the app folder.)")
-
-                # Manual Breathing Exercise button (unique key)
-                if st.button("🌬️ Manual Breathing Exercise", key=f"breath_btn_{idx}"):
-                    # run a short guided breathing sequence (blocking; short)
-                    guided_breathing(idx, rounds=3, inhale=4, hold=4, exhale=4)
-
-            # ------------------ RIGHT: progress and mark complete ------------------
-            with col3:
-                st.subheader("📊 Progress")
-                if not st.session_state.completed[idx]:
-                    if st.button(f"Mark '{w['title']}' as Completed", key=f"mark_complete_{idx}"):
-                        mark_completed_for_index(idx)
-                        st.success(f"{w['title']} marked as completed!")
-                else:
-                    st.success("Completed ✅")
-
-                # overall progress metric
-                completed_count = sum(st.session_state.completed)
-                total = len(workshops)
-                progress_pct = int((completed_count / total) * 100) if total else 0
-                st.metric(label="Overall Progress", value=f"{progress_pct}%")
-
-            st.markdown("---")
-
-            # update sidebar after each block (keeps consistent view)
+        # update sidebar after each block (keeps consistent view)
             # (we call completion_sidebar logic inline here instead of separate function to ensure unique IDs)
             # Sidebar content below (but we will render it after the loop to avoid repeated button registration)
 

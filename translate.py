@@ -335,8 +335,7 @@ st.markdown("""
 <div style='max-width:900px;margin:auto;padding:14px;border-radius:12px;background:linear-gradient(90deg,#ffffffaa,#f7f9fb);box-shadow:0 8px 20px rgba(0,0,0,0.06);'>
 <h3 style='margin:0;color:#333;font-weight:700;text-align:center;'>Welcome — a short practical toolkit to reduce workplace stress and build resilience</h3>
 <p style='margin:8px 0 0 0;color:#444;text-align:center;'>Explore interactive workshops, short breathing exercises, and practical problem-solving tools. Start with the Dashboard or jump to E-Learning to begin your journey.</p>
-<div style='text-align:center;margin-top:12px;'><a href='#' style='display:inline-block;padding:8px 16px;border-radius:10px;background:linear-gradient(90deg,#ff6b6b,#6b8cff);color:white;text-decoration:none;font-weight:700;'>Get Started</a></div>
-</div>
+<div>
 """, unsafe_allow_html=True)
 
 # Controls for background animation (cover page controls)
@@ -874,6 +873,16 @@ if st.session_state.logged_in:
                     st.video(w["file"])
                 except Exception:
                     st.info(f"(Video file '{w['file']}' not found — add it in the app folder.)")
+
+                # Offer a button to move to the next workshop (for all but the last)
+                if idx < len(workshops) - 1:
+                    if st.button("I've finished watching — Go to next workshop", key=f"video_done_{idx}"):
+                        # move selection to the next workshop title
+                        st.session_state["selected_workshop"] = workshop_titles[idx + 1]
+                        try:
+                            st.experimental_rerun()
+                        except Exception:
+                            pass
 
                 # Manual Breathing Exercise button (unique key)
                 if st.button("🌬️ Manual Breathing Exercise", key=f"breath_btn_{idx}"):

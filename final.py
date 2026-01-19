@@ -8,6 +8,8 @@ from datetime import datetime
 import sqlite3
 import time
 import textwrap
+import speech_recognition as sr
+from io import BytesIO
 
 # ---------------------------
 # Imports and helper functions
@@ -16,12 +18,134 @@ import textwrap
 # Page config (single unified call)
 st.set_page_config(page_title="Calmness, Productivity & Resilience", layout="wide")
 
+# ==================== TRANSLATION DICTIONARY ====================
+TRANSLATIONS = {
+    "en": {
+        "title": "🌸 Calmness, Productivity & Resilience 🌈",
+        "subtitle": "Breathe deeply. Work mindfully. Rise stronger every day.",
+        "welcome": "Welcome — a short practical toolkit to reduce workplace stress and build resilience",
+        "get_started": "Get Started",
+        "start_app": "🚀 Start App",
+        "login": "🔐 Login",
+        "register": "📝 Register",
+        "dashboard": "Dashboard",
+        "elearning": "E-Learning",
+        "assessment": "Assessment",
+        "breathing": "Breathing",
+        "problem_solver": "Problem Solver",
+        "teamwork": "Teamwork",
+        "progress": "Progress",
+        "admin": "Admin",
+        "end": "End",
+        "logout": "🔒 Logout",
+        "logout_confirm": "You have been logged out.",
+        "language": "Language / زبان",
+        "english": "English",
+        "urdu": "اردو",
+        "microphone": "🎤 Record Voice",
+        "stop_recording": "⏹ Stop Recording",
+        "submit_assessment": "Submit Assessment",
+        "welcome_back": "Welcome back, ",
+        "invalid_credentials": "Invalid username or password.",
+        "create_account": "Account created successfully for ",
+        "username_exists": "Username already exists.",
+        "username": "Username",
+        "password": "Password",
+        "email": "Email",
+        "fullname": "Full name",
+        "confirm_password": "Confirm Password",
+        "consent": "I consent to the use of my data for research and analysis purposes.",
+        "fill_all_fields": "Please fill in all fields.",
+        "password_mismatch": "Passwords do not match.",
+        "must_consent": "You must consent to data use for research before registering.",
+        "logout_sidebar": "🔒 Logout",
+        "navigation": "📘 Navigation",
+        "stop_music": "⏹ Stop background music",
+        "voice_input": "Voice Input (Microphone)",
+        "recording": "Recording... Please speak now...",
+        "transcribed": "Transcribed text: ",
+        "voice_error": "Error: Could not record audio. Check microphone.",
+    },
+    "ur": {
+        "title": "🌸 سکون، پروڈکٹیویٹی اور لچکداری 🌈",
+        "subtitle": "گہری سانس لیں۔ احتیاط سے کام کریں۔ ہر دن مضبوط اٹھ کھڑے ہوں۔",
+        "welcome": "خوش آمدید — کام کی جگہ کے دباؤ کو کم کرنے کے لیے ایک عملی ٹول کٹ",
+        "get_started": "شروع کریں",
+        "start_app": "🚀 ایپ شروع کریں",
+        "login": "🔐 لاگ ان کریں",
+        "register": "📝 رجسٹر کریں",
+        "dashboard": "ڈیش بورڈ",
+        "elearning": "ای لرننگ",
+        "assessment": "تشخیص",
+        "breathing": "سانس لینا",
+        "problem_solver": "مسئلہ حل کنندہ",
+        "teamwork": "ٹیم ورک",
+        "progress": "پیش رفت",
+        "admin": "ایڈمن",
+        "end": "اختتام",
+        "logout": "🔒 لاگ آؤٹ کریں",
+        "logout_confirm": "آپ لاگ آؤٹ ہو گئے ہیں۔",
+        "language": "Language / زبان",
+        "english": "English",
+        "urdu": "اردو",
+        "microphone": "🎤 صوت ریکارڈ کریں",
+        "stop_recording": "⏹ ریکارڈنگ بند کریں",
+        "submit_assessment": "تشخیص جمع کریں",
+        "welcome_back": "خوش آمدید، ",
+        "invalid_credentials": "غلط صارف نام یا پاس ورڈ۔",
+        "create_account": "کے لیے اکاؤنٹ کامیابی سے بنایا گیا ",
+        "username_exists": "صارف نام پہلے سے موجود ہے۔",
+        "username": "صارف نام",
+        "password": "پاس ورڈ",
+        "email": "ای میل",
+        "fullname": "مکمل نام",
+        "confirm_password": "پاس ورڈ کی تصدیق کریں",
+        "consent": "میں اپنے ڈیٹا کے تحقیق اور تجزیہ کے لیے استعمال پر رضامندی دیتا ہوں۔",
+        "fill_all_fields": "براہ کرم تمام فیلڈز بھریں۔",
+        "password_mismatch": "پاس ورڈ میل نہیں کھا رہے۔",
+        "must_consent": "رجسٹر کرنے سے پہلے آپ کو تحقیق کے لیے ڈیٹا کے استعمال پر رضامندی دینی ہوگی۔",
+        "logout_sidebar": "🔒 لاگ آؤٹ کریں",
+        "navigation": "📘 نیویگیشن",
+        "stop_music": "⏹ پس منظر کی موسیقی بند کریں",
+        "voice_input": "صوتی ان پٹ (مائیکروفون)",
+        "recording": "ریکارڈ ہو رہا ہے... براہ کرم اب بولیں...",
+        "transcribed": "لکھا ہوا متن: ",
+        "voice_error": "خرابی: آڈیو ریکارڈ نہیں کیا جا سکا۔ مائیکروفون چیک کریں۔",
+    }
+}
+
+def translate(key: str, lang: str = "en"):
+    """Get translated text, fallback to English if not found"""
+    return TRANSLATIONS.get(lang, {}).get(key, TRANSLATIONS["en"].get(key, key))
+
+def record_audio():
+    """Record audio from microphone and transcribe using speech_recognition"""
+    recognizer = sr.Recognizer()
+    try:
+        with sr.Microphone() as source:
+            st.info(translate("recording", st.session_state.get("language", "en")))
+            audio = recognizer.listen(source, timeout=10)
+        try:
+            text = recognizer.recognize_google(audio)
+            return text
+        except sr.UnknownValueError:
+            st.warning("Could not understand audio. Please try again.")
+            return None
+        except sr.RequestError:
+            st.warning("Could not connect to speech recognition service.")
+            return None
+    except Exception as e:
+        st.error(f"{translate('voice_error', st.session_state.get('language', 'en'))}")
+        return None
+
 # Background animation settings (persist across reruns via session state)
 if "background_animation" not in st.session_state:
     st.session_state.background_animation = True
 if "background_animation_speed" not in st.session_state:
     # duration in seconds for the gradient animation cycle
     st.session_state.background_animation_speed = 18
+if "language" not in st.session_state:
+    st.session_state.language = "ur"  # Default to Urdu
 
 # --- Database Connection Helper ---
 def get_db_conn():
@@ -329,13 +453,22 @@ css = """<style>
 
 st.markdown(css, unsafe_allow_html=True)
 
-st.markdown("<div class='title'>🌸 Calmness, Productivity & Resilience 🌈</div>", unsafe_allow_html=True)
-st.markdown("<div class='subtitle'>Breathe deeply. Work mindfully. Rise stronger every day.</div>", unsafe_allow_html=True)
-st.markdown("""
+# ==================== LANGUAGE SELECTOR (Top Right) ====================
+col_lang_spacer, col_lang = st.columns([8, 1])
+with col_lang:
+    lang_choice = st.selectbox(translate("language", st.session_state.language), 
+                               ["English", "اردو"], 
+                               index=0 if st.session_state.language == "en" else 1,
+                               key="lang_selector")
+    st.session_state.language = "en" if lang_choice == "English" else "ur"
+
+st.markdown(translate("title", st.session_state.language), unsafe_allow_html=True)
+st.markdown(f"<div class='subtitle'>{translate('subtitle', st.session_state.language)}</div>", unsafe_allow_html=True)
+st.markdown(f"""
 <div style='max-width:900px;margin:auto;padding:14px;border-radius:12px;background:linear-gradient(90deg,#ffffffaa,#f7f9fb);box-shadow:0 8px 20px rgba(0,0,0,0.06);'>
-<h3 style='margin:0;color:#333;font-weight:700;text-align:center;'>Welcome — a short practical toolkit to reduce workplace stress and build resilience</h3>
+<h3 style='margin:0;color:#333;font-weight:700;text-align:center;'>{translate('welcome', st.session_state.language)}</h3>
 <p style='margin:8px 0 0 0;color:#444;text-align:center;'>Explore interactive workshops, short breathing exercises, and practical problem-solving tools. Start with the Dashboard or jump to E-Learning to begin your journey.</p>
-<div style='text-align:center;margin-top:12px;'><a href='#' style='display:inline-block;padding:8px 16px;border-radius:10px;background:linear-gradient(90deg,#ff6b6b,#6b8cff);color:white;text-decoration:none;font-weight:700;'>Get Started</a></div>
+<div style='text-align:center;margin-top:12px;'><a href='#' style='display:inline-block;padding:8px 16px;border-radius:10px;background:linear-gradient(90deg,#ff6b6b,#6b8cff);color:white;text-decoration:none;font-weight:700;'>{translate('get_started', st.session_state.language)}</a></div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -426,23 +559,32 @@ if "user" not in st.session_state:
 if "role" not in st.session_state:
     st.session_state.role = "user"
 
-start_clicked = st.button("🚀 Start App", use_container_width=True)
+start_clicked = st.button(translate("start_app", st.session_state.language), use_container_width=True)
 
 if start_clicked or (st.session_state.get("show_login", False) and not st.session_state.logged_in):
     st.session_state.show_login = True
 
 if st.session_state.get("show_login", False) and not st.session_state.logged_in:
     # Show Login/Register tabs
-    tab1, tab2 = st.tabs(["🔐 Login", "📝 Register"])
+    tab1, tab2 = st.tabs([translate("login", st.session_state.language), translate("register", st.session_state.language)])
 
     # --- LOGIN TAB ---
     with tab1:
         with st.form("login_form"):
             st.markdown("<div class='section-box'>", unsafe_allow_html=True)
-            st.markdown("### Login to Your Account")
-            username = st.text_input("Username", placeholder="Enter your username")
-            password = st.text_input("Password", type="password", placeholder="Enter your password")
-            submitted = st.form_submit_button("Login ✅")
+            st.markdown(f"### {translate('login', st.session_state.language)}")
+            username = st.text_input(translate("username", st.session_state.language), placeholder="Enter your username")
+            password = st.text_input(translate("password", st.session_state.language), type="password", placeholder="Enter your password")
+            
+            col_login, col_voice = st.columns([2, 1])
+            with col_login:
+                submitted = st.form_submit_button("✅ Login")
+            with col_voice:
+                if st.form_submit_button(translate("microphone", st.session_state.language)):
+                    voice_input = record_audio()
+                    if voice_input:
+                        st.session_state["voice_username"] = voice_input
+                        st.info(f"{translate('transcribed', st.session_state.language)}{voice_input}")
             st.markdown("</div>", unsafe_allow_html=True)
 
             if submitted:
@@ -457,12 +599,12 @@ if st.session_state.get("show_login", False) and not st.session_state.logged_in:
                         st.session_state.user = {"id": user_row["id"], "username": user_row["username"], "name": user_row["name"], "email": user_row["email"], "consent": bool(user_row["consent"])}
                         # admin detection
                         st.session_state.role = "admin" if username == "admin" else "user"
-                        st.success(f"Welcome back, {username}! 🌟")
+                        st.success(f"{translate('welcome_back', st.session_state.language)}{username}! 🌟")
                         st.session_state.show_login = False
                     else:
-                        st.error("Invalid username or password. If you haven't registered, please use Register tab.")
+                        st.error(translate("invalid_credentials", st.session_state.language))
                 else:
-                    st.error("Please enter both username and password.")
+                    st.error(translate("fill_all_fields", st.session_state.language))
 
         # Forgot Password Link
         st.markdown("<br>", unsafe_allow_html=True)
@@ -479,25 +621,35 @@ if st.session_state.get("show_login", False) and not st.session_state.logged_in:
     with tab2:
         with st.form("register_form"):
             st.markdown("<div class='section-box'>", unsafe_allow_html=True)
-            st.markdown("### Create a New Account")
+            st.markdown(f"### {translate('register', st.session_state.language)}")
 
-            reg_username = st.text_input("Choose Username")
-            reg_name = st.text_input("Full name")
-            reg_email = st.text_input("Email")
-            reg_password = st.text_input("Password", type="password")
-            reg_confirm = st.text_input("Confirm Password", type="password")
-            consent = st.checkbox("I consent to the use of my data for research and analysis purposes.")
+            reg_username = st.text_input(translate("username", st.session_state.language))
+            reg_name = st.text_input(translate("fullname", st.session_state.language))
+            reg_email = st.text_input(translate("email", st.session_state.language))
+            reg_password = st.text_input(translate("password", st.session_state.language), type="password")
+            reg_confirm = st.text_input(translate("confirm_password", st.session_state.language), type="password")
+            
+            # Voice input for email
+            col_reg_voice = st.columns([4, 1])
+            with col_reg_voice[1]:
+                if st.form_submit_button(translate("microphone", st.session_state.language)):
+                    voice_input = record_audio()
+                    if voice_input:
+                        st.session_state["voice_register"] = voice_input
+                        st.info(f"{translate('transcribed', st.session_state.language)}{voice_input}")
+            
+            consent = st.checkbox(translate("consent", st.session_state.language))
 
-            reg_submit = st.form_submit_button("Register ✅")
+            reg_submit = st.form_submit_button("✅ Register")
             st.markdown("</div>", unsafe_allow_html=True)
 
             if reg_submit:
                 if not all([reg_username, reg_email, reg_password, reg_confirm]):
-                    st.error("Please fill in all fields.")
+                    st.error(translate("fill_all_fields", st.session_state.language))
                 elif reg_password != reg_confirm:
-                    st.error("Passwords do not match.")
+                    st.error(translate("password_mismatch", st.session_state.language))
                 elif not consent:
-                    st.warning("You must consent to data use for research before registering.")
+                    st.warning(translate("must_consent", st.session_state.language))
                 else:
                     # Save user to sqlite (very simple)
                     conn = get_db_conn(); c = conn.cursor()
@@ -505,9 +657,9 @@ if st.session_state.get("show_login", False) and not st.session_state.logged_in:
                         c.execute("INSERT INTO users (username, name, email, password, created_at, consent) VALUES (?, ?, ?, ?, ?, ?)",
                                   (reg_username, reg_name, reg_email, reg_password, datetime.now().isoformat(sep=" ", timespec="seconds"), int(consent)))
                         conn.commit()
-                        st.success(f"🎉 Account created successfully for **{reg_username}**! You can now login.")
+                        st.success(f"🎉 {translate('create_account', st.session_state.language)}{reg_username}! {translate('login', st.session_state.language)}")
                     except sqlite3.IntegrityError:
-                        st.error("Username already exists. Please choose another username.")
+                        st.error(translate("username_exists", st.session_state.language))
                     finally:
                         conn.close()
 
@@ -531,7 +683,14 @@ if st.session_state.logged_in:
 
     # Sidebar + navigation (single source of truth)
 
-    st.sidebar.title("📘 Navigation")
+    st.sidebar.title(translate("navigation", st.session_state.language))
+    
+    # Language selector in sidebar
+    st.sidebar.write(f"**{translate('language', st.session_state.language)}**")
+    sidebar_lang = st.sidebar.radio("", ["English", "اردو"], 
+                                     index=0 if st.session_state.language == "en" else 1,
+                                     key="sidebar_lang_selector")
+    st.session_state.language = "en" if sidebar_lang == "English" else "ur"
     # If the user enabled background music on the cover page we show the persistent player here.
     if st.session_state.get("background_music_enabled"):
         chosen_path = st.session_state.get("background_music_path") or choose_music()
@@ -546,17 +705,17 @@ if st.session_state.logged_in:
                 except Exception:
                     st.sidebar.warning("Background audio could not be played.")
         # stop control
-        if st.sidebar.button("⏹ Stop background music", key="stop_background_music"):
+        if st.sidebar.button(translate("stop_music", st.session_state.language), key="stop_background_music"):
             st.session_state.background_music_enabled = False
             st.session_state.background_music_path = None
     # Quick logout in sidebar for convenience
     if st.session_state.logged_in:
-        if st.sidebar.button("🔒 Logout", key="sidebar_logout"):
+        if st.sidebar.button(translate("logout_sidebar", st.session_state.language), key="sidebar_logout"):
             st.session_state.logged_in = False
             st.session_state.user = None
             st.session_state.role = "user"
             st.session_state.show_login = False
-            st.success("You have been logged out.")
+            st.success(translate("logout_confirm", st.session_state.language))
             try:
                 st.experimental_rerun()
             except Exception:
@@ -1263,6 +1422,15 @@ if st.session_state.logged_in:
     if main_menu == "Assessment":
         render_section_block("Workplace Stress Assessment (8 items)", "Rate each statement (1=Never, 5=Very Often) to calculate your stress score and get tailored advice.", color1="#ffd6f0", color2="#ffd36b")
         st.markdown("Rate each statement on a scale: 1 = Never, 5 = Very Often. This helps calculate your stress score and give interpretation.")
+        
+        # Add voice input option at the top
+        col_voice_title, col_voice_btn = st.columns([3, 1])
+        with col_voice_btn:
+            if st.button(translate("microphone", st.session_state.language), key="assess_voice"):
+                voice_response = record_audio()
+                if voice_response:
+                    st.info(f"{translate('transcribed', st.session_state.language)}{voice_response}")
+        
         questions = [
             "Conditions at work are unpleasant or sometimes even unsafe",
             "My job negatively affects my physical or emotional well-being",
@@ -1276,7 +1444,7 @@ if st.session_state.logged_in:
         answers = []
         for i, q in enumerate(questions, start=1):
             answers.append(st.slider(f"{i}. {q}", 1, 5, 3, key=f"ass_q{i}"))
-        if st.button("Submit Assessment", key="ass_submit"):
+        if st.button(translate("submit_assessment", st.session_state.language), key="ass_submit"):
             score = sum(answers)
             if score <= 15:
                 cat = "Chilled out"
